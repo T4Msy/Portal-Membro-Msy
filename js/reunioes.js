@@ -308,7 +308,7 @@ async function initReunioes() {
     if (isManager) {
       const open = meeting.status === 'agendada';
       actions = `<div class="rn-actions">
-        ${open && meeting.source === 'scheduled' ? `<button class="rn-icon-btn" data-act="add" data-id="${meeting.id}" title="Convidar mais membros"><i class="fa-solid fa-user-plus"></i></button>` : ''}
+        ${open && meeting.source === 'scheduled' ? `<button class="rn-icon-btn" data-act="add" data-id="${meeting.id}" title="Gerenciar convidados"><i class="fa-solid fa-user-gear"></i></button>` : ''}
         ${open ? `<button class="rn-icon-btn is-success" data-act="conclude" data-id="${meeting.id}" data-source="${meeting.source}" title="Marcar como concluída"><i class="fa-solid fa-circle-check"></i></button>` : ''}
         ${open && meeting.source === 'scheduled' ? `<button class="rn-icon-btn is-warn" data-act="cancel" data-id="${meeting.id}" title="Cancelar reunião"><i class="fa-solid fa-ban"></i></button>` : ''}
         <button class="rn-icon-btn is-danger" data-act="delete" data-id="${meeting.id}" data-source="${meeting.source}" title="Excluir"><i class="fa-solid fa-trash"></i></button>
@@ -573,34 +573,69 @@ async function initReunioes() {
     }
   });
 
-  /* ── Convidar mais membros ───────────────────────────── */
-  let getExtraGuests = () => [];
-  let extraMeeting = null;
+  /* ── Gerenciar convidados (convidar / desconvidar) ───── */
+  let getGuestSelection = () => [];
+  let guestMeeting = null;
 
   async function openParticipantModal(meeting) {
     if (!meeting) return;
-    extraMeeting = meeting;
-    const existing = new Set(meeting.participants.map(p => p.id));
-    const members = (await activeMembers()).filter(m => !existing.has(m.id));
+    guestMeeting = meeting;
+    const active = await activeMembers();
+    // Convidados que não estão mais ativos também aparecem, para poderem ser removidos
+    const extras = meeting.participants.filter(p => !active.some(m => m.id === p.id));
+    const members = [...meeting.participants.filter(p => active.some(m => m.id === p.id)).map(p => active.find(m => m.id === p.id)),
+      ...extras, ...active.filter(m => !meeting.participants.some(p => p.id === m.id))];
     document.getElementById('rnParticipantSubtitle').textContent = meeting.title;
-    getExtraGuests = mountPicker(document.getElementById('rn-participant-picker'), members);
+    getGuestSelection = mountPicker(document.getElementById('rn-participant-picker'), members, meeting.participants.map(p => p.id));
     openModal('rnParticipantModal');
   }
 
-  document.getElementById('rnParticipantSave')?.addEventListener('click', async () => {
-    const ids = getExtraGuests();
-    if (!extraMeeting || !ids.length) return Utils.showToast('Escolha pelo menos um membro.', 'error');
+  document.getElementById('rnParticipantSave')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    if (!guestMeeting) return;
+    const selected = new Set(getGuestSelection());
+    if (!selected.size) return Utils.showToast('A reunião precisa de pelo menos um convidado. Para desmarcar, cancele a reunião.', 'error');
+    const current = new Set(guestMeeting.participants.map(p => p.id));
+    const added = [...selected].filter(id => !current.has(id));
+    const removed = [...current].filter(id => !selected.has(id));
+    if (!added.length && !removed.length) return closeModal('rnParticipantModal');
+
+    if (removed.length) {
+      const names = guestMeeting.participants.filter(p => removed.includes(p.id)).map(p => p.name).join(', ');
+      const ok = await MSYConfirm.show(`Remover ${names} da reunião? ${removed.length === 1 ? 'Ele(a) deixa' : 'Eles deixam'} de ver a reunião e ${removed.length === 1 ? 'será avisado(a)' : 'serão avisados'}.`,
+        { title: 'Desconvidar membros', type: 'warn' });
+      if (!ok) return;
+    }
+
+    button.disabled = true;
     try {
-      const { error } = await db.from('scheduled_meeting_participants')
-        .insert(ids.map(user_id => ({ meeting_id: extraMeeting.id, user_id, added_by: profile.id })));
-      if (error) throw error;
-      await notifyParticipants(extraMeeting.id, ids, `Você foi convocado para a reunião "${extraMeeting.title}" em ${Utils.formatDate(extraMeeting.date)}${extraMeeting.time ? ` às ${shortTime(extraMeeting.time)}` : ''}.`);
+      const when = `${Utils.formatDate(guestMeeting.date)}${guestMeeting.time ? ` às ${shortTime(guestMeeting.time)}` : ''}`;
+      if (added.length) {
+        const { error } = await db.from('scheduled_meeting_participants')
+          .insert(added.map(user_id => ({ meeting_id: guestMeeting.id, user_id, added_by: profile.id })));
+        if (error) throw error;
+        await notifyParticipants(guestMeeting.id, added, `Você foi convocado para a reunião "${guestMeeting.title}" em ${when}.`);
+      }
+      if (removed.length) {
+        // Avisa antes de remover, enquanto ainda são participantes
+        await notifyParticipants(guestMeeting.id, removed, `Você não está mais convidado para a reunião "${guestMeeting.title}" de ${when}.`, '🚫');
+        const { error } = await db.from('scheduled_meeting_participants')
+          .delete().eq('meeting_id', guestMeeting.id).in('user_id', removed);
+        if (error) throw error;
+        const { error: assignError } = await db.from('scheduled_meetings')
+          .update({ assigned_to: [...selected][0] }).eq('id', guestMeeting.id).in('assigned_to', removed);
+        if (assignError) console.warn('[MSY][reunioes] Falha ao atualizar responsável da reunião:', assignError);
+      }
       closeModal('rnParticipantModal');
-      Utils.showToast('Convidados adicionados.');
+      Utils.showToast([added.length && `${added.length} convidado${added.length === 1 ? '' : 's'}`,
+        removed.length && `${removed.length} removido${removed.length === 1 ? '' : 's'}`].filter(Boolean).join(', ') + '.');
       await loadAll();
     } catch (error) {
-      console.error('[MSY][reunioes] Erro ao convidar membros:', error);
-      Utils.showToast('Erro ao convidar membros.', 'error');
+      console.error('[MSY][reunioes] Erro ao atualizar convidados:', error);
+      Utils.showToast('Erro ao atualizar convidados.', 'error');
+      await loadAll();
+    } finally {
+      button.disabled = false;
     }
   });
 
@@ -928,9 +963,9 @@ function _injectMeetingModals(isManager) {
       <div id="rn-meet-picker"></div>`,
       `${cancel('rnMeetingModal')}<button class="btn btn-gold" id="rnMeetingSave"><i class="fa-solid fa-paper-plane"></i> Marcar reunião</button>`);
 
-    html += modal('rnParticipantModal', '<i class="fa-solid fa-user-plus"></i> Convidar mais membros',
-      '<div id="rn-participant-picker"></div>',
-      `${cancel('rnParticipantModal')}<button class="btn btn-primary" id="rnParticipantSave">Convidar</button>`, 'rnParticipantSubtitle');
+    html += modal('rnParticipantModal', '<i class="fa-solid fa-user-gear"></i> Gerenciar convidados',
+      '<div class="rn-hint">Marque para convidar, desmarque para remover da reunião.</div><div id="rn-participant-picker"></div>',
+      `${cancel('rnParticipantModal')}<button class="btn btn-primary" id="rnParticipantSave">Salvar convidados</button>`, 'rnParticipantSubtitle');
 
     html += modal('rnMinuteModal', '<i class="fa-solid fa-feather-pointed"></i> Nova ata', `
       <div class="rn-form-grid">
