@@ -26,7 +26,7 @@
   function safeError(error) {
     if(error?.code==='42501')return 'Seu perfil não tem acesso a esta etapa.';
     if(error?.code==='PGRST202'||error?.code==='PGRST205')return 'O acesso às indicações ainda está sendo preparado no Portal.';
-    if(error?.code==='22023')return 'Confira as nove categorias e o anexo antes de enviar. Se a lista de membros mudou, recarregue a página.';
+    if(error?.code==='22023')return 'Confira as 11 categorias e o anexo antes de enviar. Se a lista de membros mudou, recarregue a página.';
     if(error?.code==='55000')return 'A rodada foi fechada. Suas últimas indicações salvas continuam registradas.';
     return 'Não consegui concluir agora. Tente novamente.';
   }
@@ -123,12 +123,13 @@
     const result=el('dl');
     for(const cat of categories){
       const tally=new Map();
+      const textEntry=cat.id==='meme'||cat.id==='momento';
       for(const b of ballots){
         const raw=b.picks?.[cat.id];
-        const values=cat.id==='meme'&&raw?.title?[raw.title]:Array.isArray(raw)?raw:[];
+        const values=textEntry&&raw?.title?[raw.title]:Array.isArray(raw)?raw:[];
         for(const val of values){
-          const key=cat.id==='meme'?val.trim().toLocaleLowerCase('pt-BR'):val;
-          const item=tally.get(key)??{name:cat.id==='meme'?val:who(val),total:0};
+          const key=textEntry?val.trim().toLocaleLowerCase('pt-BR'):val;
+          const item=tally.get(key)??{name:textEntry?val:who(val),total:0};
           item.total++;tally.set(key,item);
         }
       }
@@ -146,6 +147,8 @@
           const item=el('li',cat.name+': '+v.title+(v.credits?' · '+v.credits:''));
           if(v.media_path)item.append(el('br'),mediaButton(v.media_path));
           list.append(item);
+        }else if(cat.id==='momento'){
+          list.append(el('li',cat.name+': '+v.title+(v.context?' · '+v.context:'')));
         }else if(Array.isArray(v)&&v.length)list.append(el('li',cat.name+': '+v.map(who).join(', ')));
       }
       entry.append(list);

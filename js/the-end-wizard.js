@@ -24,11 +24,14 @@
     const byId = new Map(roster.map(person => [String(person.id), String(person.name)]));
     const ns = 'end-wizard-' + (++sequence);
     const mediaKey = 'meme';
-    const draft = Object.fromEntries(categories.filter(c => c.id !== mediaKey).map(c => [
+    const storyKey = 'momento';
+    const isStory = c => c?.id === storyKey || c?.id === mediaKey;
+    const draft = Object.fromEntries(categories.filter(c => !isStory(c)).map(c => [
       c.id,
       new Set((Array.isArray(opts.picks?.[c.id]) ? opts.picks[c.id] : []).map(String).filter(id => byId.has(id)))
     ]));
     let meme = { title: opts.picks?.meme?.title || '', credits: opts.picks?.meme?.credits || '', media_path: opts.picks?.meme?.media_path || '' };
+    let moment = { title: opts.picks?.momento?.title || '', context: opts.picks?.momento?.context || '' };
     let file = null, fileURL = '', kind = null, step = 0, dir = 'next', savedAt = opts.savedAt || null, pending = false, finished = false;
     let persisted = Boolean(savedAt);
     const open = Boolean(opts.open);
@@ -42,9 +45,10 @@
         all.meme = { title: meme.title.trim(), credits: meme.credits.trim() };
         if (meme.media_path) all.meme.media_path = meme.media_path;
       }
+      if (moment.title.trim()) all.momento = { title: moment.title.trim(), context: moment.context.trim() };
       return all;
     };
-    const hasStep = c => c.id === mediaKey ? Boolean(meme.title.trim()) : Boolean(draft[c.id]?.size);
+    const hasStep = c => c.id === mediaKey ? Boolean(meme.title.trim()) : c.id === storyKey ? Boolean(moment.title.trim()) : Boolean(draft[c.id]?.size);
     const complete = () => categories.every(hasStep);
     const readyMeme = () => !((meme.credits.trim() || file || meme.media_path) && !meme.title.trim());
     const ownerName = String(opts.member?.name ?? '').trim();
@@ -75,8 +79,8 @@
         const current=categories[step];
         if (current.id === mediaKey && !checkMeme()) return;
         if (!hasStep(current)) {
-          notify(current.id === mediaKey ? 'Escreva o título do meme para continuar.' : 'Indique pelo menos uma pessoa nesta categoria para continuar.');
-          panel.querySelector(current.id === mediaKey ? '[data-meme-title]' : '[data-person]')?.focus();
+          notify(current.id === mediaKey ? 'Escreva o título do meme para continuar.' : current.id === storyKey ? 'Dê um título ao momento para continuar.' : 'Indique pelo menos uma pessoa nesta categoria para continuar.');
+          panel.querySelector(current.id === mediaKey ? '[data-meme-title]' : current.id === storyKey ? '[data-moment-title]' : '[data-person]')?.focus();
           return;
         }
       }
@@ -98,6 +102,10 @@
         + '<label>Créditos <span class="ew-optional">opcional</span><input maxlength="150" type="text" value="' + esc(meme.credits) + '" data-meme-credits placeholder="Quem participou? Pode colocar mais de um nome."></label>'
         + '<div class="ew-upload"><div><strong>Mídia <span class="ew-optional">opcional</span></strong><p id="' + ns + '-media-help">Uma imagem ou vídeo de até 20 MB.</p></div><label class="ew-btn ew-btn-out ew-upload-label" for="' + mediaId + '">' + (chosen ? 'Trocar mídia' : 'Anexar mídia') + '</label><input id="' + mediaId + '" class="ew-file-input" data-file type="file" aria-describedby="' + ns + '-media-help" aria-label="' + (chosen ? 'Trocar mídia' : 'Anexar mídia') + '" accept="' + accept + '"></div>' + chosen + '</div>';
     }
+    function momentField() {
+      return '<div class="ew-fields"><label>Título do momento<input maxlength="100" type="text" value="' + esc(moment.title) + '" data-moment-title placeholder="Ex.: A primeira entrega da Masayoshi"></label>'
+        + '<label>O que aconteceu? <span class="ew-optional">opcional</span><input maxlength="320" type="text" value="' + esc(moment.context) + '" data-moment-context placeholder="Conte em uma frase o que marcou esse momento."></label></div>';
+    }
     function people(c) {
       if (!roster.length) return '<p class="ew-dim">Nenhum membro está disponível nesta categoria.</p>';
       return '<fieldset class="ew-options"><legend class="ew-sr">Indique pelo menos um membro. Você pode escolher mais de um.</legend>' + roster.map(person => {
@@ -110,7 +118,7 @@
     function category() {
       const c = categories[step];
       return '<div class="ew-frame ew-' + dir + '"><div class="ew-category-head"><span class="ew-gem" aria-hidden="true">' + gem + '</span><div class="ew-kicker ew-' + esc(c.kind) + '">' + esc(marks[c.kind] || marks.recognition) + '</div><h2 id="' + titleId + '" tabindex="-1">' + esc(c.name) + '</h2><p>' + esc(c.desc) + '</p></div>'
-        + (c.id === mediaKey ? mediaField() : '<div class="ew-selection"><span>Indique pelo menos uma pessoa. Pode marcar várias.</span><strong data-count aria-live="polite"></strong></div>' + people(c))
+        + (c.id === mediaKey ? mediaField() : c.id === storyKey ? momentField() : '<div class="ew-selection"><span>Indique pelo menos uma pessoa. Pode marcar várias.</span><strong data-count aria-live="polite"></strong></div>' + people(c))
         + '<p class="ew-notice" data-notice role="alert"></p>' + footer((step ? button('Voltar', 'back', 'ew-btn-out') : '')
           + button(step + 1 === categories.length ? 'Revisar indicações' : 'Próxima categoria', 'next', 'ew-btn-primary')) + '</div>';
     }
@@ -120,9 +128,9 @@
     }
     function summary(readonly) {
       return '<ul class="ew-summary">' + categories.map((c,i) => {
-        const names = c.id === mediaKey ? (meme.title.trim() ? [meme.title.trim()] : []) : [...draft[c.id]].map(id => byId.get(id)).filter(Boolean);
+        const names = c.id === mediaKey ? (meme.title.trim() ? [meme.title.trim()] : []) : c.id === storyKey ? (moment.title.trim() ? [moment.title.trim()] : []) : [...draft[c.id]].map(id => byId.get(id)).filter(Boolean);
         return '<li><div><span class="ew-summary-kind">' + esc(marks[c.kind] || marks.recognition) + '</span><strong>' + esc(c.name) + '</strong><p>'
-          + (names.length ? esc(names.join(', ')) : 'Sem indicação') + '</p>' + (c.id === mediaKey && names.length && (meme.credits.trim() || file || meme.media_path) ? '<p class="ew-dim">' + (meme.credits.trim() ? 'Créditos: ' + esc(meme.credits.trim()) : '') + (file || meme.media_path ? (meme.credits.trim() ? ' · ' : '') + 'Com mídia' : '') + '</p>' : '') + '</div>'
+          + (names.length ? esc(names.join(', ')) : 'Sem indicação') + '</p>' + (c.id === mediaKey && names.length && (meme.credits.trim() || file || meme.media_path) ? '<p class="ew-dim">' + (meme.credits.trim() ? 'Créditos: ' + esc(meme.credits.trim()) : '') + (file || meme.media_path ? (meme.credits.trim() ? ' · ' : '') + 'Com mídia' : '') + '</p>' : '') + (c.id === storyKey && moment.context.trim() ? '<p class="ew-dim">' + esc(moment.context.trim()) + '</p>' : '') + '</div>'
           + reviewTitle(c, i, readonly) + '</li>';
       }).join('') + '</ul>';
     }
@@ -176,6 +184,7 @@
           try {
             const result = await opts.onSubmit({ picks: fresh(), file });
             if (result?.picks?.meme) meme = { title: result.picks.meme.title || '', credits: result.picks.meme.credits || '', media_path: result.picks.meme.media_path || '' };
+            if (result?.picks?.momento) moment = { title: result.picks.momento.title || '', context: result.picks.momento.context || '' };
             releaseFile();
             savedAt = result?.savedAt || new Date().toISOString();
             persisted = true; finished = true; render(true);
@@ -216,6 +225,8 @@
       const node = ev.target;
       if (node.matches('[data-meme-title]')) meme.title = node.value;
       else if (node.matches('[data-meme-credits]')) meme.credits = node.value;
+      else if (node.matches('[data-moment-title]')) moment.title = node.value;
+      else if (node.matches('[data-moment-context]')) moment.context = node.value;
       else return;
       if (readyMeme()) notify('');
       if (categories[step]) refreshChoice(categories[step]);
