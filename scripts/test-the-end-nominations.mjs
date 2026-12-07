@@ -52,7 +52,7 @@ try {
   ]) {
     await db.query('insert into public.profiles values ($1,$2,$3,$4)', [id,name,status,tier]);
   }
-  await db.exec(await readFile(new URL('../supabase/migrations/20261207000000_the_end_nominations.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261207040207_the_end_nominations.sql',import.meta.url),'utf8'));
   const storage = (await db.query('select * from storage.buckets where id=$1',[bucket])).rows[0];
   assert.equal(storage.public,false);
   assert.equal(Number(storage.file_size_limit),20*1024*1024);
