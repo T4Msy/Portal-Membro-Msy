@@ -14,7 +14,7 @@ const unused = `${A}/00000000-0000-4000-8000-000000000011.mp4`;
 const otherFile = `${B}/00000000-0000-4000-8000-000000000012.png`;
 const bucket = 'the-end-meme-2026';
 const complete = (overrides = {}) => ({
-  destaque:[A], revelacao:[B], ativo:[A], dramatico:[B], espirito:[A],
+  destaque:[A], revelacao:[B], ativo:[A], espirito:[A], comprometido:[A], criativo:[B], momento:{title:'A primeira entrega',context:'Um momento fictício'},
   bobo:[B], evolucao:[A], coracao:[B], meme:{title:'Meme fictício'}, ...overrides
 });
 const rpc = async (name, ...params) =>
@@ -53,6 +53,7 @@ try {
     await db.query('insert into public.profiles values ($1,$2,$3,$4)', [id,name,status,tier]);
   }
   await db.exec(await readFile(new URL('../supabase/migrations/20261207040207_the_end_nominations.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261207041247_the_end_nominations_category_update.sql',import.meta.url),'utf8'));
   const storage = (await db.query('select * from storage.buckets where id=$1',[bucket])).rows[0];
   assert.equal(storage.public,false);
   assert.equal(Number(storage.file_size_limit),20*1024*1024);
@@ -81,10 +82,14 @@ try {
   assert.equal((await rpc('bootstrap')).admin,true);
   assert.deepEqual(await rpc('set_open',true),{open:true});
   await become(A);
-  await assert.rejects(()=>rpc('save',{destaque:[A],meme:{title:'Incompleta'}}),err=>err.code==='22023'&&/todas as nove/.test(err.message));
-  await assert.rejects(()=>rpc('save',complete({coracao:[]})),err=>err.code==='22023'&&/todas as nove/.test(err.message));
+  await assert.rejects(()=>rpc('save',{destaque:[A],meme:{title:'Incompleta'}}),err=>err.code==='22023'&&/todas as 11/.test(err.message));
+  await assert.rejects(()=>rpc('save',complete({coracao:[]})),err=>err.code==='22023'&&/todas as 11/.test(err.message));
   await rejected(()=>rpc('save',complete({meme:{title:' '}})),'22023');
   assert.deepEqual((await rpc('bootstrap')).picks,{});
+  await rejected(()=>rpc('save',complete({momento:{title:' ',context:'Sem título'}})),'22023');
+  await rejected(()=>rpc('save',complete({momento:[A]})),'22023');
+  await rejected(()=>rpc('save',complete({dramatico:[A]})),'22023');
+  await rejected(()=>rpc('save',complete({momento:{title:'Um momento',media_path:own}})),'22023');
   await rejected(()=>rpc('save',{bad:[A]}),'22023');
   await rejected(()=>rpc('save',{ativo:[D]}),'22023');
   await rejected(()=>rpc('save',{ativo:['not-a-uuid']}),'22023');
@@ -96,6 +101,8 @@ try {
   assert.deepEqual(await visible(),[own,unused]);
   const saved = await rpc('save',complete({destaque:[A,B,A],meme:{title:' Meme fictício ',credits:' A e B ',media_path:own}}));
   assert.deepEqual(saved.picks.destaque,[A,B]);
+  assert.deepEqual(saved.picks.momento,{title:'A primeira entrega',context:'Um momento fictício'});
+  assert.equal(Object.keys(saved.picks).length,11);
   assert.deepEqual(saved.picks.meme,{title:'Meme fictício',credits:'A e B',media_path:own});
   assert.ok(saved.savedAt);
   assert.equal((await rm(own)).rows.length,0);
@@ -124,7 +131,11 @@ try {
   await rejected(()=>rpc('save',{ativo:[A]}),'55000');
   await rejected(()=>add(own),'42501');
   assert.deepEqual(await visible(),[unused]);
-  console.log('OK: 2 membros, Diretoria e perfis inativos; nove obrigatórias, múltiplas indicações, autoindicação, revisão, fechamento e anexos privados.');
+  await db.exec('reset role');
+  await rejected(async()=>db.exec(await readFile(new URL('../supabase/migrations/20261207041247_the_end_nominations_category_update.sql',import.meta.url),'utf8')),'55000');
+  await db.exec('rollback');
+  assert.equal((await db.query('select count(*)::int as total from public.the_end_nom_ballots')).rows[0].total, 1);
+  console.log('OK: 2 membros, Diretoria e perfis inativos; 11 obrigatórias, múltiplas indicações, autoindicação, revisão, fechamento e anexos privados.');
 } finally {
   await db.close();
 }
