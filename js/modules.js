@@ -701,6 +701,14 @@ async function initPremiacoes() {
           </button>
         ` : ''}
       </div>
+      <section class="member-rarity-guide" aria-labelledby="theEndNominationsTitle">
+        <div class="member-rarity-guide-copy">
+          <div class="member-rarity-guide-kicker">The End III · 2026</div>
+          <h2 id="theEndNominationsTitle">Melhores do Ano</h2>
+          <p>Indique quem deve entrar em cada categoria. A escolha dos vencedores fica para uma segunda etapa.</p>
+          <a class="btn btn-gold" href="melhores-do-ano.html">Abrir indicações</a>
+        </div>
+      </section>
       <section class="member-rarity-guide" aria-labelledby="memberRarityGuideTitle">
         <div class="member-rarity-guide-copy">
           <div class="member-rarity-guide-kicker"><i class="fa-solid fa-shield-halved"></i> Níveis de reconhecimento</div>

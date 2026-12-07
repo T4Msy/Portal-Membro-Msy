@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 350" role="img" aria-labelledby="title">
+<title id="title">The End III: duas taças de vinho sobre fundo bordô</title>
+<defs><radialGradient id="red"><stop stop-color="#741f32"/><stop offset="1" stop-color="#26080d"/></radialGradient></defs>
+<path fill="url(#red)" d="M0 0h280v350H0z"/><rect x="13" y="13" width="254" height="324" rx="15" fill="none" stroke="#d0a16d"/>
+<circle cx="140" cy="141" r="92" fill="#2f0b14" stroke="#b9875c"/>
+<g fill="none" stroke="#e9c894" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+<g transform="rotate(18 110 142)"><path d="M89 95h48l-3 27c-2 17-9 24-21 24s-20-7-22-24zM113 146v38m-18 0h36"/><path d="M93 117q20 7 40 0l-1 8c-3 13-9 19-19 19s-17-6-19-19z" fill="#8d263b" stroke="none"/></g>
+<g transform="rotate(-18 170 142)"><path d="M143 95h48l-3 27c-2 17-9 24-21 24s-20-7-22-24zM167 146v38m-18 0h36"/><path d="M147 117q20 7 40 0l-1 8c-3 13-9 19-19 19s-17-6-19-19z" fill="#8d263b" stroke="none"/></g>
+<path d="M140 65v12m-6-6h12M41 141h14m170 0h14M105 249h70"/>
+</g><text x="140" y="286" text-anchor="middle" fill="#ffe5b8" font-family="Georgia, serif" font-size="34" font-style="italic">The End III</text>
+<text x="140" y="311" text-anchor="middle" fill="#dbb278" font-family="system-ui, sans-serif" letter-spacing="4" font-size="10">MASAYOSHI · 2026</text>
+</svg>
