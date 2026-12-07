@@ -14,9 +14,8 @@
     for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);
     return node;
   };
-  const badge = kind => ({prize:'Prêmio oficial · vale prêmio',recognition:'Reconhecimento da casa · sem prêmio material',joke:'Brincadeira · sem prêmio material'})[kind];
+  const badge = kind => ({prize:'Prêmio oficial · vale prêmio',recognition:'Reconhecimento da casa · sem prêmio material',joke:'Brincadeira · sem prêmio material',bonus:'Categoria especial · sem prêmio material'})[kind];
   const notice = (node,message) => node.replaceChildren(el('p',message,{role:'status'}));
-  const collator=new Intl.Collator('pt-BR',{sensitivity:'base'});
   let db,profile,model;
   async function rpc(name,args) {
     const {data,error}=await db.rpc(name,args);
@@ -26,13 +25,13 @@
   function safeError(error) {
     if(error?.code==='42501')return 'Seu perfil não tem acesso a esta etapa.';
     if(error?.code==='PGRST202'||error?.code==='PGRST205')return 'O acesso às indicações ainda está sendo preparado no Portal.';
-    if(error?.code==='22023')return 'Confira as 11 categorias e o anexo antes de enviar. Se a lista de membros mudou, recarregue a página.';
+    if(error?.code==='22023')return 'Confira as categorias, a pergunta final e o anexo antes de enviar. Se a lista de membros mudou, recarregue a página.';
     if(error?.code==='55000')return 'A rodada foi fechada. Suas últimas indicações salvas continuam registradas.';
     return 'Não consegui concluir agora. Tente novamente.';
   }
   function showGuide() {
     const node=document.querySelector('#end-guide');
-    for(const cat of categories) {
+    for(const cat of categories.filter(item=>item.kind!=='bonus')) {
       const item=el('article');
       item.append(el('span',badge(cat.kind)),el('h3',cat.name),el('p',cat.desc));
       node.append(item);
@@ -60,7 +59,7 @@
         picks={...picks,meme:{...picks.meme,media_path:path}};
       }
       const result=await rpc('the_end_nom_save',{p_picks:picks});
-      model={...model,...result};
+      model={...model,...result,needsReview:false};
       const after=result.picks?.meme?.media_path??null;
       if(before&&before!==after)void db.storage.from(bucket).remove([before]).catch(()=>{});
       return result;
@@ -93,73 +92,23 @@
   async function renderAdmin() {
     const data=await rpc('the_end_nom_admin');
     section.hidden=false;
-    const {ballots=[]}=data;
-    const names=new Map((data.roster??model.roster).map(person=>[person.id,person.name]));
-    const who = id=>names.get(id)??'Membro fora da lista atual';
-    const title=el('h2','Gestão das indicações');
-    const meta=el('p',ballots.length+' cédula(s) recebida(s). Rodada '+(data.open?'aberta.':'fechada.'));
-    const status=el('p',null,{role:'status'});
-    const actions=el('div',null,{class:'end-actions'});
-    const toggle=el('button',data.open?'Fechar rodada':'Abrir rodada',{type:'button'});
-    const refresh=el('button','Atualizar apuração',{type:'button'});
-    actions.append(toggle,refresh);
-    refresh.addEventListener('click',async()=>{
-      refresh.disabled=true;
-      try { await renderAdmin(); }
-      catch(error){status.textContent=safeError(error);refresh.disabled=false;}
-    });
-    toggle.addEventListener('click',async()=>{
-      if(!window.confirm(data.open?'Fechar a rodada e bloquear novas alterações?':'Abrir a rodada para todos os membros ativos do Portal?'))return;
-      toggle.disabled=true;
-      try {
-        const changed=await rpc('the_end_nom_set_open',{p_open:!data.open});
+    window.MSYTheEndAdmin.mount(section,{
+      data,
+      categories,
+      makeMediaButton:mediaButton,
+      onRefresh:async()=>rpc('the_end_nom_admin'),
+      onToggle:async next=>{
+        const changed=await rpc('the_end_nom_set_open',{p_open:next});
         model={...model,open:changed.open};
         wizard();
-        await renderAdmin();
-      } catch(error){status.textContent=safeError(error);toggle.disabled=false;}
+        return rpc('the_end_nom_admin');
+      }
     });
-    const aggregates=el('details',null,{open:''});
-    aggregates.append(el('summary','Quem entrou em cada categoria'));
-    const result=el('dl');
-    for(const cat of categories){
-      const tally=new Map();
-      const textEntry=cat.id==='meme'||cat.id==='momento';
-      for(const b of ballots){
-        const raw=b.picks?.[cat.id];
-        const values=textEntry&&raw?.title?[raw.title]:Array.isArray(raw)?raw:[];
-        for(const val of values){
-          const key=textEntry?val.trim().toLocaleLowerCase('pt-BR'):val;
-          const item=tally.get(key)??{name:textEntry?val:who(val),total:0};
-          item.total++;tally.set(key,item);
-        }
-      }
-      result.append(el('dt',cat.name),el('dd',[...tally.values()].sort((a,b)=>collator.compare(a.name,b.name)).map(v=>v.name+' ('+v.total+')').join(' · ')||'Sem indicações'));
-    }
-    aggregates.append(result);
-    const people=el('details');
-    people.append(el('summary','Ver indicações por membro · Diretoria'));
-    for(const b of [...ballots].sort((a,b)=>collator.compare(a.member.name,b.member.name))) {
-      const entry=el('details'),list=el('ul');
-      entry.append(el('summary',b.member.name));
-      for(const cat of categories){
-        const v=b.picks?.[cat.id]; if(!v)continue;
-        if(cat.id==='meme'){
-          const item=el('li',cat.name+': '+v.title+(v.credits?' · '+v.credits:''));
-          if(v.media_path)item.append(el('br'),mediaButton(v.media_path));
-          list.append(item);
-        }else if(cat.id==='momento'){
-          list.append(el('li',cat.name+': '+v.title+(v.context?' · '+v.context:'')));
-        }else if(Array.isArray(v)&&v.length)list.append(el('li',cat.name+': '+v.map(who).join(', ')));
-      }
-      entry.append(list);
-      people.append(entry);
-    }
-    section.replaceChildren(title,meta,actions,status,aggregates,people);
   }
   document.addEventListener('DOMContentLoaded',async()=>{
     try {
       showGuide();
-      if(!window.MSY?.Auth||!window.MSYTheEndWizard)throw new Error();
+      if(!window.MSY?.Auth||!window.MSYTheEndWizard||!window.MSYTheEndAdmin)throw new Error();
       ({db}=window.MSY);
       const current=await window.MSY.Auth.requireAuth();
       if(!current)return;
