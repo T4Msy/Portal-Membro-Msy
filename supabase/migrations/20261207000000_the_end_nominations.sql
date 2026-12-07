@@ -141,8 +141,8 @@ BEGIN
     END IF;
   END LOOP;
 
-  IF clean = '{}'::jsonb THEN
-    RAISE EXCEPTION 'Selecione pelo menos uma indicação válida.' USING ERRCODE = '22023';
+  IF NOT (clean ?& ARRAY['destaque','revelacao','ativo','dramatico','espirito','bobo','meme','evolucao','coracao']) THEN
+    RAISE EXCEPTION 'Responda todas as nove categorias antes de enviar.' USING ERRCODE = '22023';
   END IF;
 
   INSERT INTO public.the_end_nom_ballots (member_id, picks, saved_at)

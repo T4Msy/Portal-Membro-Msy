@@ -44,7 +44,8 @@
       }
       return all;
     };
-    const hasStep = c => c.id === mediaKey ? Boolean(meme.title.trim() || meme.credits.trim() || file || meme.media_path) : Boolean(draft[c.id]?.size);
+    const hasStep = c => c.id === mediaKey ? Boolean(meme.title.trim()) : Boolean(draft[c.id]?.size);
+    const complete = () => categories.every(hasStep);
     const readyMeme = () => !((meme.credits.trim() || file || meme.media_path) && !meme.title.trim());
     const ownerName = String(opts.member?.name ?? '').trim();
     const ownerId = String(opts.member?.id ?? '');
@@ -69,7 +70,16 @@
       return false;
     }
     function move(index) {
-      if (pending || (categories[step]?.id === mediaKey && index > step && !checkMeme())) return;
+      if (pending) return;
+      if (index > step && categories[step]) {
+        const current=categories[step];
+        if (current.id === mediaKey && !checkMeme()) return;
+        if (!hasStep(current)) {
+          notify(current.id === mediaKey ? 'Escreva o título do meme para continuar.' : 'Indique pelo menos uma pessoa nesta categoria para continuar.');
+          panel.querySelector(current.id === mediaKey ? '[data-meme-title]' : '[data-person]')?.focus();
+          return;
+        }
+      }
       dir = index < step ? 'back' : 'next';
       step = index; finished = false;
       render(true);
@@ -90,7 +100,7 @@
     }
     function people(c) {
       if (!roster.length) return '<p class="ew-dim">Nenhum membro está disponível nesta categoria.</p>';
-      return '<fieldset class="ew-options"><legend class="ew-sr">Você pode escolher mais de um membro.</legend>' + roster.map(person => {
+      return '<fieldset class="ew-options"><legend class="ew-sr">Indique pelo menos um membro. Você pode escolher mais de um.</legend>' + roster.map(person => {
         const id = String(person.id);
         const isMe = id === ownerId;
         return '<label class="ew-person"><input type="checkbox" data-person value="' + esc(id) + '"' + (draft[c.id].has(id) ? ' checked' : '') + '>'
@@ -100,9 +110,9 @@
     function category() {
       const c = categories[step];
       return '<div class="ew-frame ew-' + dir + '"><div class="ew-category-head"><span class="ew-gem" aria-hidden="true">' + gem + '</span><div class="ew-kicker ew-' + esc(c.kind) + '">' + esc(marks[c.kind] || marks.recognition) + '</div><h2 id="' + titleId + '" tabindex="-1">' + esc(c.name) + '</h2><p>' + esc(c.desc) + '</p></div>'
-        + (c.id === mediaKey ? mediaField() : '<div class="ew-selection"><span>Escolha quantas pessoas quiser.</span><strong data-count aria-live="polite"></strong></div>' + people(c))
+        + (c.id === mediaKey ? mediaField() : '<div class="ew-selection"><span>Indique pelo menos uma pessoa. Pode marcar várias.</span><strong data-count aria-live="polite"></strong></div>' + people(c))
         + '<p class="ew-notice" data-notice role="alert"></p>' + footer((step ? button('Voltar', 'back', 'ew-btn-out') : '')
-          + button(step + 1 === categories.length ? 'Revisar indicações' : (hasStep(c) ? 'Próxima categoria' : 'Pular esta categoria'), 'next', 'ew-btn-primary')) + '</div>';
+          + button(step + 1 === categories.length ? 'Revisar indicações' : 'Próxima categoria', 'next', 'ew-btn-primary')) + '</div>';
     }
     function reviewTitle(c, index, readonly) {
       if (readonly) return '';
@@ -118,10 +128,11 @@
     }
     function review() {
       const count = Object.keys(fresh()).length;
+      const total = categories.length;
       return '<div class="ew-frame ew-' + dir + '"><div class="ew-category-head"><span class="ew-gem" aria-hidden="true">' + gem + '</span><div class="ew-kicker">ÚLTIMA OLHADA</div><h2 id="' + titleId + '" tabindex="-1">Antes de enviar</h2>'
-        + '<p>' + (count ? count + (count === 1 ? ' categoria preenchida.' : ' categorias preenchidas.') + ' Confira os nomes. Enviar aqui só indica, não decide o resultado.'
-          : 'Você pulou todas as categorias. Adicione pelo menos uma indicação para enviar.') + '</p></div>' + summary(false)
-        + '<p class="ew-notice" data-notice role="alert"></p>' + footer(button('Voltar', 'back', 'ew-btn-out') + '<button type="button" data-action="submit" class="ew-btn ew-btn-primary"' + (count ? '' : ' disabled') + '>' + (persisted ? 'Salvar alterações' : 'Enviar indicações') + '</button>') + '</div>';
+        + '<p>' + (count === total ? 'Todas as ' + total + ' categorias respondidas. Confira os nomes. Enviar aqui só indica, não decide o resultado.'
+          : count + ' de ' + total + ' categorias respondidas. Complete todas para enviar.') + '</p></div>' + summary(false)
+        + '<p class="ew-notice" data-notice role="alert"></p>' + footer(button('Voltar', 'back', 'ew-btn-out') + '<button type="button" data-action="submit" class="ew-btn ew-btn-primary"' + (count === total ? '' : ' disabled') + '>' + (persisted ? 'Salvar alterações' : 'Enviar indicações') + '</button>') + '</div>';
     }
     function stop() {
       const isSaved = finished || persisted;
@@ -131,8 +142,6 @@
         + '</p></div>' + (isSaved ? summary(true) : '') + (finished && open ? footer(button('Rever e editar', 'edit-after', 'ew-btn-primary')) : '') + '</div>';
     }
     function refreshChoice(c) {
-      const next = panel.querySelector('[data-action="next"]');
-      if (next && step + 1 < categories.length) next.textContent = hasStep(c) ? 'Próxima categoria' : 'Pular esta categoria';
       const count = panel.querySelector('[data-count]');
       if (count) {
         const n = draft[c.id]?.size || 0;
@@ -159,7 +168,7 @@
           panel.querySelector('[data-file]')?.focus();
           break;
         case 'submit': {
-          if (!readyMeme() || !Object.keys(fresh()).length || typeof opts.onSubmit !== 'function') return;
+          if (!readyMeme() || !complete() || typeof opts.onSubmit !== 'function') return;
           pending = true;
           const orig = control.textContent; control.disabled = true; control.textContent = 'Enviando…';
           const scope = panel.querySelector('.end-wizard');
@@ -185,6 +194,7 @@
       if (!c) return;
       if (node.matches('[data-person]') && draft[c.id] && byId.has(node.value)) {
         if (node.checked) draft[c.id].add(node.value); else draft[c.id].delete(node.value);
+        if (hasStep(c)) notify('');
         refreshChoice(c);
       }
       if (node.matches('[data-file]')) {

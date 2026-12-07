@@ -13,6 +13,10 @@ const own = `${A}/00000000-0000-4000-8000-000000000010.png`;
 const unused = `${A}/00000000-0000-4000-8000-000000000011.mp4`;
 const otherFile = `${B}/00000000-0000-4000-8000-000000000012.png`;
 const bucket = 'the-end-meme-2026';
+const complete = (overrides = {}) => ({
+  destaque:[A], revelacao:[B], ativo:[A], dramatico:[B], espirito:[A],
+  bobo:[B], evolucao:[A], coracao:[B], meme:{title:'Meme fictício'}, ...overrides
+});
 const rpc = async (name, ...params) =>
   (await db.query(`select public.the_end_nom_${name}(${params.map((_,i)=>'$'+(i+1)).join(',')}) result`, params)).rows[0].result;
 async function become(id, role = 'authenticated') {
@@ -77,6 +81,10 @@ try {
   assert.equal((await rpc('bootstrap')).admin,true);
   assert.deepEqual(await rpc('set_open',true),{open:true});
   await become(A);
+  await assert.rejects(()=>rpc('save',{destaque:[A],meme:{title:'Incompleta'}}),err=>err.code==='22023'&&/todas as nove/.test(err.message));
+  await assert.rejects(()=>rpc('save',complete({coracao:[]})),err=>err.code==='22023'&&/todas as nove/.test(err.message));
+  await rejected(()=>rpc('save',complete({meme:{title:' '}})),'22023');
+  assert.deepEqual((await rpc('bootstrap')).picks,{});
   await rejected(()=>rpc('save',{bad:[A]}),'22023');
   await rejected(()=>rpc('save',{ativo:[D]}),'22023');
   await rejected(()=>rpc('save',{ativo:['not-a-uuid']}),'22023');
@@ -86,7 +94,7 @@ try {
   await add(own);
   await add(unused);
   assert.deepEqual(await visible(),[own,unused]);
-  const saved = await rpc('save',{destaque:[A,B,A],meme:{title:' Meme fictício ',credits:' A e B ',media_path:own}});
+  const saved = await rpc('save',complete({destaque:[A,B,A],meme:{title:' Meme fictício ',credits:' A e B ',media_path:own}}));
   assert.deepEqual(saved.picks.destaque,[A,B]);
   assert.deepEqual(saved.picks.meme,{title:'Meme fictício',credits:'A e B',media_path:own});
   assert.ok(saved.savedAt);
@@ -103,7 +111,7 @@ try {
   assert.deepEqual(await visible(),[]);
 
   await become(A);
-  await rpc('save',{ativo:[A],meme:{title:'Outro exemplo',media_path:unused}});
+  await rpc('save',complete({ativo:[A],meme:{title:'Outro exemplo',media_path:unused}}));
   assert.equal((await rm(own)).rows.length,1);
   await become(C);
   const edited = await rpc('admin');
@@ -116,7 +124,7 @@ try {
   await rejected(()=>rpc('save',{ativo:[A]}),'55000');
   await rejected(()=>add(own),'42501');
   assert.deepEqual(await visible(),[unused]);
-  console.log('OK: 2 membros, Diretoria e perfis inativos; múltiplas indicações, autoindicação, revisão, fechamento e anexos privados.');
+  console.log('OK: 2 membros, Diretoria e perfis inativos; nove obrigatórias, múltiplas indicações, autoindicação, revisão, fechamento e anexos privados.');
 } finally {
   await db.close();
 }

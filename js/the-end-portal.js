@@ -26,6 +26,7 @@
   function safeError(error) {
     if(error?.code==='42501')return 'Seu perfil não tem acesso a esta etapa.';
     if(error?.code==='PGRST202'||error?.code==='PGRST205')return 'O acesso às indicações ainda está sendo preparado no Portal.';
+    if(error?.code==='22023')return 'Confira as nove categorias e o anexo antes de enviar. Se a lista de membros mudou, recarregue a página.';
     if(error?.code==='55000')return 'A rodada foi fechada. Suas últimas indicações salvas continuam registradas.';
     return 'Não consegui concluir agora. Tente novamente.';
   }
