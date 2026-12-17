@@ -201,7 +201,7 @@
       try {
         const data = await load();
         const big = e('p', null, {class:'fx-big'});
-        big.append(String(data.voted), e('small', `de ${data.total} membros votaram`));
+        big.append(String(data.voted), e('small', ` de ${data.total} membros votaram`));
         const list = e('ul', null, {class:'fx-people'});
         for (const m of data.members || []) {
           const li = e('li', null);
@@ -247,7 +247,7 @@
           results.append(block);
         }
         const big = e('p', null, {class:'fx-big'});
-        big.append(String(result.total), e('small', result.total === 1 ? 'cédula registrada' : 'cédulas registradas'));
+        big.append(String(result.total), e('small', result.total === 1 ? ' cédula registrada' : ' cédulas registradas'));
         body.replaceChildren(big, results);
       } catch (err) {
         console.error('[MSY][the-end-final] apuração', err);
