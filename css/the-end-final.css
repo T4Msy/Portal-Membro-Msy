@@ -1,0 +1,29 @@
+.final-page { --gold:#f3cf88; --paper:#fff6ef; --soft:#ebcfd0; --panel:#35121c; --quiet:#4f2431; --line:#8f5962; color:var(--paper); background:#210910; }
+.final-hero {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1.25rem;align-items:center;max-width:48rem;margin:2.25rem auto 1.35rem;}
+.final-hero h1 {font:600 clamp(2.35rem,6.8vw,4.5rem)/.99 Georgia,serif;letter-spacing:-.052em;margin:.28em 0 .25em;}
+.final-hero h1 span {color:var(--gold);}
+.final-hero p:not(.end-kicker), .final-muted {color:var(--soft);}
+.final-hero img {width:clamp(66px,16vw,119px);height:auto;border-radius:.55rem;}
+.final-card, #final-mode {max-width:48rem;margin:0 auto 1.15rem;padding:clamp(1rem,4.3vw,2rem);background:var(--panel);border:1px solid var(--line);border-radius:1.12rem;}
+#final-mode {padding:.66rem 1rem;background:var(--quiet);font-size:.9rem;}
+.final-card h2 {font:600 clamp(1.55rem,4.8vw,2.45rem)/1.12 Georgia,serif;margin:.45em 0;}
+.final-card h3 {font-size:1rem;margin:1rem 0 .35rem;}
+.final-meta,.final-nav {display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;}
+.final-meta {font-size:.8rem;font-weight:700;color:var(--gold);letter-spacing:.075em;text-transform:uppercase;}
+.final-progress {display:block;width:100%;height:.4rem;margin:.9rem 0 1.25rem;accent-color:var(--gold);}
+.final-options {display:grid;gap:.55rem;margin:1.25rem 0;}
+.final-options label {display:flex;align-items:center;gap:.75rem;min-height:48px;padding:.65rem .85rem;border-radius:.62rem;border:1px solid var(--line);cursor:pointer;overflow-wrap:anywhere;}
+.final-options label:has(:checked) {background:#57202b;border-color:var(--gold);}
+.final-options input {inline-size:1.1rem;block-size:1.1rem;flex:none;accent-color:var(--gold);}
+.final-nav button,.final-review button,.final-card > button {font:inherit;font-weight:700;min-height:44px;border-radius:.55rem;padding:.55rem .85rem;background:transparent;color:var(--paper);border:1px solid var(--line);cursor:pointer;}
+.final-nav .final-primary,.final-card > .final-primary {background:var(--gold);color:#291017;border-color:var(--gold);}
+.final-nav button:disabled {opacity:.5;cursor:not-allowed;}
+.final-page :focus-visible {outline:2px solid var(--gold);outline-offset:3px;}
+.final-review {padding:0;list-style:none;}
+.final-review li {display:flex;align-items:center;justify-content:space-between;gap:.65rem;border-bottom:1px solid var(--line);padding:.55rem 0;overflow-wrap:anywhere;}
+.final-review strong {display:block;font-size:.93rem;}
+.final-error {color:#ffd6b8;margin-top:.65rem;}
+.final-card[hidden],#final-mode[hidden] {display:none;}
+.final-step {animation:final-step-in .22s ease-out both;}
+@keyframes final-step-in {from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce) {.final-step{animation:none;}}
