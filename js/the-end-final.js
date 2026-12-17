@@ -17,7 +17,7 @@
     return node;
   };
   const kinds = {prize:'Prêmio oficial',recognition:'Reconhecimento da casa',joke:'Categoria da resenha',bonus:'Categoria especial'};
-  const descriptions = {meme:'Vote no meme que virou referência na Masayoshi.',momento:'Vote no acontecimento que mais marcou o ano.'};
+  const descriptions = {melhor_pessoa:'O bônus de encerramento. Uma escolha, sem prêmio oficial.',meme:'Vote no meme que virou referência na Masayoshi.',momento:'Vote no acontecimento que mais marcou o ano.'};
   const heading = label => e('h2',label,{tabindex:'-1'});
   const selected = {};
   let model, step = 0, submitting = false, db;
@@ -50,7 +50,12 @@
     const c = categories[step];
     const top = e('div',null,{class:'final-meta'});
     top.append(e('span',kinds[c.kind]),e('span',`${step+1} de ${categories.length}`));
-    const progress = e('progress',null,{class:'final-progress',max:categories.length,value:step+1,'aria-label':'Progresso na cédula'});
+    const progress = e('progress',null,{class:'final-progress',max:categories.length,value:step+1,'aria-label':'Etapa da cédula'});
+    const track = e('div',null,{class:'final-track','aria-hidden':'true'});
+    for (const [i,item] of categories.entries()) {
+      const state=i===step?'current':selected[item.id]?'done':'pending';
+      track.append(e('span',null,{'data-state':state}));
+    }
     const title = heading(c.name); title.id='final-category';
     const list = e('div',null,{class:'final-options',role:'radiogroup','aria-labelledby':'final-category'});
     const next = btn(step===categories.length-1 ? 'Revisar cédula' : 'Continuar', () => {
@@ -63,17 +68,18 @@
       const input = e('input',null,{name:c.id,type:'radio'});
       input.checked = selected[c.id]===option.id;
       input.addEventListener('change',() => {selected[c.id]=option.id; next.disabled=false;});
-      label.append(input,e('span',option.label));
+      label.append(input,e('span',option.label,{class:'final-option-name'}),e('span','✓',{'aria-hidden':'true',class:'final-option-check'}));
       list.append(label);
     }
     if (!list.children.length) list.append(e('p','Nenhum finalista elegível nesta categoria. A votação não será aberta assim.',{class:'final-muted'}));
     const nav = e('div',null,{class:'final-nav'});
     if (step) nav.append(btn('Voltar',() => {step--; render(true);}));
     nav.append(next);
-    draw([top,progress,title,e('p',descriptions[c.id] || c.desc,{class:'final-muted'}),list,nav],focus);
+    draw([top,progress,track,title,e('p',descriptions[c.id] || c.desc,{class:'final-muted'}),list,nav],focus);
   }
   function review(focus) {
     const list=e('ol',null,{class:'final-review'});
+    const stepLabel=e('p','ÚLTIMA ETAPA · REVISÃO',{class:'final-meta'});
     for (const [index,c] of categories.entries()) {
       const choice=opts(c.id).find(x=>x.id===selected[c.id]);
       const li=e('li',null); const main=e('div',null);
@@ -97,20 +103,36 @@
     confirm.disabled = (!demo && model.state!=='open') || !categories.every(c=>opts(c.id).some(x=>x.id===selected[c.id]));
     const nav=e('div',null,{class:'final-nav'});
     nav.append(btn('Voltar',()=>{step--;render(true);}),confirm);
-    draw([heading('Revise suas escolhas'),e('p',!demo&&model.state==='draft' ?
+    draw([stepLabel,heading('Revise suas escolhas'),e('p',!demo&&model.state==='draft' ?
       'Prévia: o envio está desativado.' : 'Confira suas escolhas. Depois de confirmar, sua cédula não pode ser editada.'),list,nav,status],focus);
   }
   function showSlate() {
-    const groups=e('ul',null,{class:'final-review'});
+    const groups=e('div',null,{class:'final-slate'});
     for (const c of categories) {
-      const li=e('li',null);const label=e('div',null);
-      label.append(e('strong',c.name),e('span',opts(c.id).map(x=>x.label).join(' · ') || 'Sem finalista elegível'));
-      li.append(label);groups.append(li);
+      const options=opts(c.id);
+      const group=e('details',null,{class:'final-group'});
+      const summary=e('summary',null);
+      summary.append(e('span',c.name),e('span',String(options.length),{class:'final-count','aria-label':options.length+' opções'}));
+      const list=e('ul',null);
+      for(const option of options)list.append(e('li',option.label));
+      if(!options.length)list.append(e('li','Sem finalista elegível'));
+      group.append(summary,list);groups.append(group);
     }
-    const intro=e('p','Só a Diretoria pode ver esta prévia. Os nomes vêm das indicações válidas do Portal; ninguém consegue enviar voto no rascunho.');
+    const intro=e('p',model.reviewed ?
+      'Esta é a lista revisada da final. Você pode testar a cédula inteira, mas a prévia não registra voto.' :
+      'Só a Diretoria vê esta lista. A cédula ainda não registra votos.',{class:'final-muted'});
     const preview=btn('Experimentar a cédula',()=>render(true),true);
     preview.disabled=categories.some(c=>!opts(c.id).length);
-    draw([heading('Finalistas para validação'),intro,groups,preview]);
+    const actions=e('div',null,{class:'final-nav final-slate-actions'});
+    const toggle=btn('Expandir todas',()=>{
+      const all=[...groups.querySelectorAll('details')];
+      const next=all.some(item=>!item.open);
+      for(const item of all)item.open=next;
+      toggle.textContent=next?'Recolher todas':'Expandir todas';
+    });
+    groups.addEventListener('toggle',()=>{toggle.textContent=[...groups.querySelectorAll('details')].every(item=>item.open)?'Recolher todas':'Expandir todas';},true);
+    actions.append(preview,toggle);
+    draw([e('p','11 CATEGORIAS + 1 BÔNUS',{class:'final-meta'}),heading('Finalistas para validação'),intro,actions,groups]);
   }
   function showTally() {
     tally.hidden=false;
