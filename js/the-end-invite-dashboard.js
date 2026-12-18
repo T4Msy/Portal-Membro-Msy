@@ -36,7 +36,7 @@ try {
  const list=e('ul',null,{class:'invite-list'});
  for(const m of sorted){
    const row=e('li');const box=e('div');
-   box.append(e('strong',m.name), e('p',m.opens===0?'Ainda não abriu':m.opens===1?'1 abertura':m.opens+' aberturas',{class:'invite-metrics'}));
+   box.append(e('strong',m.name), e('p',m.opens===0?'Nenhuma abertura registrada':m.opens===1?'1 abertura':m.opens+' aberturas',{class:'invite-metrics'}));
    if(m.first&&m.last)box.append(e('small','Primeira: '+fmt.format(new Date(m.first))+' · Última: '+fmt.format(new Date(m.last))));
    const copy=e('button','Copiar link',{type:'button',class:'fx-btn','aria-label':'Copiar link de '+m.name});
    copy.onclick=async()=>{const link=base+m.code;
@@ -45,7 +45,7 @@ try {
    };
    row.append(box,copy);list.append(row);
  }
- app.replaceChildren(top,e('p',started+' de '+sorted.length+' links abertos · '+total+' aberturas no total',{class:'invite-metrics'}),e('p','Só conta ao abrir a carta, não na prévia do WhatsApp. Se o link for encaminhado, a abertura continua atribuída ao link original.'),list,msg);
+ app.replaceChildren(top,e('p',started+' de '+sorted.length+' links com abertura registrada · '+total+' aberturas no total',{class:'invite-metrics'}),e('p','Só conta ao abrir a carta, não na prévia do WhatsApp. Se o link for encaminhado, a abertura continua atribuída ao link original.'),list,msg);
 } catch(err){
  const denied=err?.code==='42501';
  app.replaceChildren(e('h2',denied?'Acesso restrito':'Painel indisponível'),e('p',denied?'Só a Diretoria e a Hariany têm acesso.':'Não foi possível carregar as aberturas agora.'));
